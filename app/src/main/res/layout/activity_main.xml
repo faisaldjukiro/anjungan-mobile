@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_gradient_soft">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:padding="20dp">
+
+    <!-- Header dengan gaya modern -->
+    <androidx.cardview.widget.CardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="20dp"
+        app:cardCornerRadius="24dp"
+        android:layout_marginTop="25dp"
+        app:cardElevation="0dp">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:background="@drawable/header_gradient_modern"
+          android:orientation="vertical"
+          android:padding="28dp"
+          android:gravity="center">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🏥"
+            android:textSize="32sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="APOTEK ANUGRAH FARMA "
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:letterSpacing="0.05"
+            android:layout_marginTop="4dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Sistem Antrian Digital"
+            android:textSize="13sp"
+            android:textColor="#E0E0E0"
+            android:layout_marginTop="4dp" />
+
+        <!-- Dekorasi garis -->
+        <View
+            android:layout_width="40dp"
+            android:layout_height="2dp"
+            android:background="#80FFFFFF"
+            android:layout_marginTop="12dp" />
+
+      </LinearLayout>
+    </androidx.cardview.widget.CardView>
+
+    <!-- Card Nomor Antrian dengan efek glassmorphism -->
+    <androidx.cardview.widget.CardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="28dp"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="16dp"
+        app:cardBackgroundColor="#FFFFFF">
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="vertical"
+          android:padding="36dp"
+          android:gravity="center">
+
+        <!-- Ikon antrian -->
+        <View
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:background="@drawable/bg_circle_blue_light"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="NOMOR ANTRIAN ANDA"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:textColor="#6C8EB2"
+            android:letterSpacing="0.12" />
+
+        <!-- Nomor Antrian dengan font besar -->
+        <TextView
+            android:id="@+id/txtNomor"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="001"
+            android:textSize="88sp"
+            android:textStyle="bold"
+            android:textColor="#2C7DA0"
+            android:fontFamily="sans-serif-medium"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="8dp" />
+
+        <!-- Divider -->
+        <View
+            android:layout_width="80dp"
+            android:layout_height="1dp"
+            android:background="#E0E7EF"
+            android:layout_marginVertical="12dp" />
+
+        <!-- Status Printer dengan indikator -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:padding="8dp"
+            android:background="@drawable/bg_status"
+            android:paddingHorizontal="12dp">
+
+          <View
+              android:id="@+id/indicatorPrinter"
+              android:layout_width="8dp"
+              android:layout_height="8dp"
+              android:background="@drawable/bg_dot_gray" />
+
+          <TextView
+              android:id="@+id/txtStatus"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:text="Belum terhubung"
+              android:textSize="12sp"
+              android:textColor="#8BA0B5"
+              android:layout_marginStart="8dp" />
+
+        </LinearLayout>
+
+      </LinearLayout>
+    </androidx.cardview.widget.CardView>
+
+    <!-- Tombol Action dengan desain modern -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center">
+
+      <!-- Tombol Pilih Printer -->
+      <Button
+          android:id="@+id/btnPilihPrinter"
+          android:layout_width="match_parent"
+          android:layout_height="56dp"
+          android:text="Hubungkan Printer Bluetooth"
+          android:textAllCaps="false"
+          android:textSize="14sp"
+          android:textStyle="normal"
+          android:backgroundTint="#5A6E7A"
+          android:textColor="#FFFFFF"
+          android:stateListAnimator="@null"
+          android:elevation="2dp"
+          android:layout_marginBottom="14dp"
+          app:cornerRadius="16dp" />
+
+      <!-- Tombol Print Antrian - Primary Action -->
+      <Button
+          android:id="@+id/btnPrint"
+          android:layout_width="match_parent"
+          android:layout_height="60dp"
+          android:text="Ambil Antrian"
+          android:textAllCaps="false"
+          android:textSize="16sp"
+          android:textStyle="bold"
+          android:backgroundTint="#2E8B57"
+          android:textColor="#FFFFFF"
+          android:stateListAnimator="@null"
+          android:elevation="3dp"
+          app:cornerRadius="18dp" />
+
+      <!-- Info tambahan -->
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="Pastikan printer Bluetooth menyala"
+          android:textSize="11sp"
+          android:textColor="#9AAEBF"
+          android:layout_marginTop="20dp" />
+
+    </LinearLayout>
+
+  </LinearLayout>
+</ScrollView>
