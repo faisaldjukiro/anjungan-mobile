@@ -11,13 +11,14 @@
       android:orientation="vertical"
       android:padding="20dp">
 
-    <!-- Header dengan gaya modern -->
+    <!-- Header dengan animasi fade in -->
     <androidx.cardview.widget.CardView
+        android:id="@+id/headerCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="20dp"
-        app:cardCornerRadius="24dp"
         android:layout_marginTop="25dp"
+        app:cardCornerRadius="24dp"
         app:cardElevation="0dp">
 
       <LinearLayout
@@ -32,12 +33,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="🏥"
-            android:textSize="32sp" />
+            android:textSize="40sp"
+            android:animateLayoutChanges="true" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="APOTEK ANUGRAH FARMA "
+            android:text="APOTEK ANUGRAH FARMA"
             android:textSize="22sp"
             android:textStyle="bold"
             android:textColor="#FFFFFF"
@@ -52,7 +54,6 @@
             android:textColor="#E0E0E0"
             android:layout_marginTop="4dp" />
 
-        <!-- Dekorasi garis -->
         <View
             android:layout_width="40dp"
             android:layout_height="2dp"
@@ -62,8 +63,9 @@
       </LinearLayout>
     </androidx.cardview.widget.CardView>
 
-    <!-- Card Nomor Antrian dengan efek glassmorphism -->
+    <!-- Card Nomor Antrian dengan efek glassmorphism dan animasi -->
     <androidx.cardview.widget.CardView
+        android:id="@+id/nomorCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="28dp"
@@ -78,8 +80,17 @@
           android:padding="36dp"
           android:gravity="center">
 
-        <!-- Ikon antrian -->
+        <!-- Animasi loading untuk ikon -->
+        <ProgressBar
+            android:id="@+id/progressIcon"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:indeterminate="true"
+            android:visibility="gone"
+            android:indeterminateTint="#2C7DA0" />
+
         <View
+            android:id="@+id/iconBg"
             android:layout_width="60dp"
             android:layout_height="60dp"
             android:background="@drawable/bg_circle_blue_light"
@@ -94,12 +105,11 @@
             android:textColor="#6C8EB2"
             android:letterSpacing="0.12" />
 
-        <!-- Nomor Antrian dengan font besar -->
         <TextView
             android:id="@+id/txtNomor"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="001"
+            android:text="---"
             android:textSize="88sp"
             android:textStyle="bold"
             android:textColor="#2C7DA0"
@@ -107,14 +117,12 @@
             android:layout_marginTop="12dp"
             android:layout_marginBottom="8dp" />
 
-        <!-- Divider -->
         <View
             android:layout_width="80dp"
             android:layout_height="1dp"
             android:background="#E0E7EF"
             android:layout_marginVertical="12dp" />
 
-        <!-- Status Printer dengan indikator -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -144,19 +152,18 @@
       </LinearLayout>
     </androidx.cardview.widget.CardView>
 
-    <!-- Tombol Action dengan desain modern -->
+    <!-- Tombol Action dengan desain modern dan animasi -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:gravity="center">
 
-      <!-- Tombol Pilih Printer -->
       <Button
           android:id="@+id/btnPilihPrinter"
           android:layout_width="match_parent"
           android:layout_height="56dp"
-          android:text="Hubungkan Printer Bluetooth"
+          android:text="🔌 Hubungkan Printer Bluetooth"
           android:textAllCaps="false"
           android:textSize="14sp"
           android:textStyle="normal"
@@ -167,12 +174,11 @@
           android:layout_marginBottom="14dp"
           app:cornerRadius="16dp" />
 
-      <!-- Tombol Print Antrian - Primary Action -->
       <Button
           android:id="@+id/btnPrint"
           android:layout_width="match_parent"
           android:layout_height="60dp"
-          android:text="Ambil Antrian"
+          android:text="🎫 Ambil Antrian"
           android:textAllCaps="false"
           android:textSize="16sp"
           android:textStyle="bold"
@@ -182,7 +188,6 @@
           android:elevation="3dp"
           app:cornerRadius="18dp" />
 
-      <!-- Info tambahan -->
       <TextView
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"

@@ -1,56 +1,74 @@
 package com.faisal.anjungan_silo;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.util.Log;
+import android.view.View;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.Animation;
+import android.view.animation.AnimationUtils;
+import android.view.animation.OvershootInterpolator;
+import android.view.animation.ScaleAnimation;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.cardview.widget.CardView;
 
 import com.android.volley.Request;
 import com.android.volley.RequestQueue;
 import com.android.volley.toolbox.JsonObjectRequest;
 import com.android.volley.toolbox.Volley;
 
-// SDK Printer
 import net.posprinter.posprinterface.IMyBinder;
 import net.posprinter.posprinterface.UiExecute;
-import net.posprinter.posprinterface.ProcessData;
 import net.posprinter.service.PosprinterService;
 
 import org.json.JSONObject;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
+import java.util.*;
 
 public class MainActivity extends AppCompatActivity {
 
     TextView txtNomor, txtStatus;
     Button btnPrint, btnPilihPrinter;
+    CardView headerCard, nomorCard;
+    ProgressBar progressIcon;
+    View iconBg, indicatorPrinter;
 
     private static final String TAG = "DEBUG_APP";
-    private static final String URL_API = "http://192.168.1.5:8000/api/cetak-antrian";
+    private static final String URL_API = "http://192.168.1.4:8000/api/cetak-antrian";
 
-    // Daftar Dokter (dipersingkat agar muat di kertas 57mm)
+    private static final int REQ_BT_ENABLE = 100;
+    private static final int REQ_PERMISSION = 200;
+
     private static final String[] DAFTAR_DOKTER = {
             "Dr. Nelyan Mokoginta",
             "Dr. Akbar Patuti"
     };
 
     private String NAMA_DOKTER = "";
+    private String JENIS_ANTRIAN = "";
 
     public static IMyBinder binder;
     public static boolean ISCONNECT = false;
@@ -59,136 +77,352 @@ public class MainActivity extends AppCompatActivity {
     boolean isServiceReady = false;
     BluetoothAdapter bluetoothAdapter;
 
+    private Animation fadeIn, slideUp, pulse;
+    private Vibrator vibrator;
+
+    // ================= SERVICE =================
     ServiceConnection conn = new ServiceConnection() {
         @Override
-        public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
-            binder = (IMyBinder) iBinder;
+        public void onServiceConnected(ComponentName name, IBinder service) {
+            binder = (IMyBinder) service;
             isServiceReady = true;
-            Log.e(TAG, "Service connected");
-            runOnUiThread(() -> Toast.makeText(MainActivity.this, "Service siap!", Toast.LENGTH_SHORT).show());
+            Log.d(TAG, "Service connected");
+            updateStatusWithAnimation("Service siap", "#4CAF50");
         }
 
         @Override
-        public void onServiceDisconnected(ComponentName componentName) {
+        public void onServiceDisconnected(ComponentName name) {
             ISCONNECT = false;
             Log.e(TAG, "Service disconnected");
+
+            runOnUiThread(() -> {
+                btnPilihPrinter.setVisibility(View.VISIBLE); // 🔥 tampil lagi
+                updateStatusWithAnimation("Service terputus", "#F44336");
+            });
         }
     };
 
+    // ================= ON CREATE =================
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        initViews();
+        initAnimations();
+        loadAnimations();
+
+        vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+        bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+
+        // Permission
+        requestBtPermission();
+
+        // Bind printer service
+        bindService(new Intent(this, PosprinterService.class), conn, BIND_AUTO_CREATE);
+
+        setupClickListeners();
+    }
+
+    private void initViews() {
         txtNomor = findViewById(R.id.txtNomor);
         txtStatus = findViewById(R.id.txtStatus);
         btnPrint = findViewById(R.id.btnPrint);
         btnPilihPrinter = findViewById(R.id.btnPilihPrinter);
+        headerCard = findViewById(R.id.headerCard);
+        nomorCard = findViewById(R.id.nomorCard);
+        progressIcon = findViewById(R.id.progressIcon);
+        iconBg = findViewById(R.id.iconBg);
+        indicatorPrinter = findViewById(R.id.indicatorPrinter);
+    }
 
-        bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+    private void initAnimations() {
+        fadeIn = AnimationUtils.loadAnimation(this, android.R.anim.fade_in);
+        slideUp = AnimationUtils.loadAnimation(this, android.R.anim.slide_in_left);
+        pulse = new ScaleAnimation(
+                1f, 1.05f, 1f, 1.05f,
+                Animation.RELATIVE_TO_SELF, 0.5f,
+                Animation.RELATIVE_TO_SELF, 0.5f
+        );
+        pulse.setDuration(800);
+        pulse.setRepeatCount(Animation.INFINITE);
+        pulse.setRepeatMode(Animation.REVERSE);
+        pulse.setInterpolator(new AccelerateDecelerateInterpolator());
+    }
 
-        // Bind service printer
-        Intent intent = new Intent(this, PosprinterService.class);
-        bindService(intent, conn, BIND_AUTO_CREATE);
+    private void loadAnimations() {
+        // Animasi fade in untuk header
+        headerCard.startAnimation(fadeIn);
 
-        btnPilihPrinter.setOnClickListener(v -> showBluetoothList());
+        // Animasi slide up untuk card nomor
+        nomorCard.setTranslationY(100);
+        nomorCard.setAlpha(0);
+        nomorCard.animate()
+                .translationY(0)
+                .alpha(1)
+                .setDuration(600)
+                .setInterpolator(new OvershootInterpolator())
+                .start();
+
+        // Animasi untuk tombol
+        btnPilihPrinter.setVisibility(View.VISIBLE);
+        btnPilihPrinter.setAlpha(0);
+        btnPilihPrinter.animate()
+                .alpha(1)
+                .setDuration(500)
+                .setStartDelay(200)
+                .start();
+
+        btnPrint.setTranslationX(50);
+        btnPrint.setAlpha(0);
+        btnPrint.animate()
+                .translationX(0)
+                .alpha(1)
+                .setDuration(500)
+                .setStartDelay(300)
+                .start();
+    }
+
+    private void setupClickListeners() {
+        btnPilihPrinter.setOnClickListener(v -> {
+            animateButton(v);
+            showBluetoothList();
+        });
 
         btnPrint.setOnClickListener(v -> {
-            if (!isServiceReady) {
-                Toast.makeText(this, "Service belum siap, tunggu sebentar...", Toast.LENGTH_SHORT).show();
-                return;
-            }
+            animateButton(v);
+            handlePrintAction();
+        });
+    }
 
-            if (PRINTER_MAC.isEmpty()) {
-                showBluetoothList();
-                return;
-            }
+    private void animateButton(View button) {
+        button.animate()
+                .scaleX(0.95f)
+                .scaleY(0.95f)
+                .setDuration(100)
+                .withEndAction(() -> button.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(100)
+                        .start())
+                .start();
+    }
 
-            if (!ISCONNECT) {
-                txtStatus.setText("🔵 Menghubungkan printer...");
-                connectPrinterAndPrintAntrian();
+    private void handlePrintAction() {
+        if (!isServiceReady) {
+            showErrorDialog("Service belum siap", "Silakan tunggu beberapa saat");
+            return;
+        }
+
+        if (PRINTER_MAC.isEmpty()) {
+            showBluetoothList();
+            return;
+        }
+
+        if (!ISCONNECT) {
+            connectPrinter();
+        } else {
+            showJenisAntrianDialog();
+        }
+    }
+
+    private void showErrorDialog(String title, String message) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void updateStatusWithAnimation(String status, String colorHex) {
+        runOnUiThread(() -> {
+            txtStatus.setText(status);
+            txtStatus.animate()
+                    .alpha(0)
+                    .setDuration(200)
+                    .withEndAction(() -> {
+                        txtStatus.setText(status);
+                        txtStatus.animate().alpha(1).setDuration(200).start();
+                    })
+                    .start();
+
+            // Update indicator color
+            GradientDrawable drawable = (GradientDrawable) indicatorPrinter.getBackground();
+            drawable.setColor(Color.parseColor(colorHex));
+
+            // Pulse animation on indicator
+            indicatorPrinter.animate()
+                    .scaleX(1.3f)
+                    .scaleY(1.3f)
+                    .setDuration(300)
+                    .withEndAction(() -> indicatorPrinter.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(300)
+                            .start())
+                    .start();
+        });
+    }
+
+    private void showLoading(boolean show) {
+        runOnUiThread(() -> {
+            if (show) {
+                iconBg.setVisibility(View.GONE);
+                progressIcon.setVisibility(View.VISIBLE);
+                txtNomor.setText("---");
+                txtNomor.animate().alpha(0.5f).start();
             } else {
-                showDokterPickerDialog();
+                progressIcon.setVisibility(View.GONE);
+                iconBg.setVisibility(View.VISIBLE);
+                txtNomor.animate().alpha(1f).start();
             }
         });
     }
 
-    // ================= LIST BLUETOOTH =================
-    private void showBluetoothList() {
-        if (bluetoothAdapter == null) {
-            Toast.makeText(this, "Bluetooth tidak tersedia!", Toast.LENGTH_SHORT).show();
-            return;
+    private void showSuccessAnimation() {
+        // Animasi sukses untuk nomor antrian
+        txtNomor.animate()
+                .scaleX(1.2f)
+                .scaleY(1.2f)
+                .setDuration(300)
+                .setInterpolator(new OvershootInterpolator())
+                .withEndAction(() -> txtNomor.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(300)
+                        .start())
+                .start();
+
+        // Vibrasi jika ada
+        try {
+            if (vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    vibrator.vibrate(200);
+                }
+            }
+        } catch (Exception e) {
+            Log.e("VIBRATE_ERROR", e.getMessage());
         }
+    }
 
-        if (!bluetoothAdapter.isEnabled()) {
-            bluetoothAdapter.enable();
+    // ================= PERMISSION =================
+    private void requestBtPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            requestPermissions(new String[]{
+                    android.Manifest.permission.BLUETOOTH_CONNECT,
+                    android.Manifest.permission.BLUETOOTH_SCAN
+            }, REQ_PERMISSION);
         }
+    }
 
-        Set<BluetoothDevice> pairedDevices = bluetoothAdapter.getBondedDevices();
-
-        List<String> list = new ArrayList<>();
-        List<String> macList = new ArrayList<>();
-
-        for (BluetoothDevice device : pairedDevices) {
-            list.add(device.getName() + "\n" + device.getAddress());
-            macList.add(device.getAddress());
+    private boolean checkBluetoothPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                    == getPackageManager().PERMISSION_GRANTED;
         }
+        return true;
+    }
 
-        if (list.isEmpty()) {
-            Toast.makeText(this, "Tidak ada device Bluetooth!", Toast.LENGTH_SHORT).show();
-            return;
-        }
+    // ================= PILIH JENIS =================
+    private void showJenisAntrianDialog() {
+        String[] pilihan = {"📋 Registrasi", "👨‍⚕️ Poli / Dokter"};
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Pilih Printer");
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, list);
-
-        builder.setAdapter(adapter, (dialog, which) -> {
-            PRINTER_MAC = macList.get(which);
-            txtStatus.setText("🔵 Printer dipilih - Belum connect");
-            Toast.makeText(this, "Printer dipilih: " + list.get(which).split("\n")[0], Toast.LENGTH_SHORT).show();
-        });
-
-        builder.show();
+        new AlertDialog.Builder(this)
+                .setTitle("Pilih Layanan")
+                .setItems(pilihan, (dialog, which) -> {
+                    if (which == 0) {
+                        JENIS_ANTRIAN = "REGISTRASI";
+                        getAntrianDanPrint();
+                    } else {
+                        JENIS_ANTRIAN = "DOKTER";
+                        showDokterPickerDialog();
+                    }
+                })
+                .show();
     }
 
     // ================= PILIH DOKTER =================
     private void showDokterPickerDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Pilih Dokter Tujuan");
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, DAFTAR_DOKTER);
-
-        builder.setAdapter(adapter, (dialog, which) -> {
-            NAMA_DOKTER = DAFTAR_DOKTER[which];
-            txtStatus.setText("🟢 Dokter: " + NAMA_DOKTER);
-            Toast.makeText(this, "Dokter dipilih: " + NAMA_DOKTER, Toast.LENGTH_SHORT).show();
-
-            // Langsung print setelah pilih dokter
-            getAntrianDanPrint();
-        });
-
-        builder.setNegativeButton("Batal", null);
-        builder.show();
+        new AlertDialog.Builder(this)
+                .setTitle("Pilih Dokter")
+                .setItems(DAFTAR_DOKTER, (dialog, which) -> {
+                    NAMA_DOKTER = DAFTAR_DOKTER[which];
+                    getAntrianDanPrint();
+                })
+                .show();
     }
 
-    // ================= CONNECT PRINTER =================
+    // ================= BLUETOOTH LIST =================
+    private void showBluetoothList() {
+        if (!checkBluetoothPermission()) {
+            toast("Izin Bluetooth belum diberikan");
+            return;
+        }
+
+        if (bluetoothAdapter == null) {
+            toast("Bluetooth tidak tersedia");
+            return;
+        }
+
+        if (!bluetoothAdapter.isEnabled()) {
+            startActivityForResult(
+                    new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE),
+                    REQ_BT_ENABLE
+            );
+            return;
+        }
+
+        Set<BluetoothDevice> pairedDevices = bluetoothAdapter.getBondedDevices();
+
+        if (pairedDevices.isEmpty()) {
+            toast("Tidak ada device terhubung");
+            return;
+        }
+
+        List<String> list = new ArrayList<>();
+        List<String> macList = new ArrayList<>();
+
+        for (BluetoothDevice d : pairedDevices) {
+            list.add("🖨️ " + d.getName() + "\n📡 " + d.getAddress());
+            macList.add(d.getAddress());
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("📱 Pilih Printer Bluetooth")
+                .setItems(list.toArray(new String[0]), (dialog, which) -> {
+                    PRINTER_MAC = macList.get(which);
+                    updateStatusWithAnimation("Printer siap digunakan", "#4CAF50");
+                    toast("Printer berhasil dipilih");
+                })
+                .show();
+    }
+
+    // ================= CONNECT =================
     private void connectPrinter() {
-        if (binder == null) {
-            Toast.makeText(this, "Service belum siap!", Toast.LENGTH_SHORT).show();
+        if (!checkBluetoothPermission()) {
+            toast("Izin Bluetooth belum diberikan");
             return;
         }
 
-        txtNomor.setText("Menghubungkan printer...");
+        if (binder == null) {
+            toast("Service belum siap");
+            return;
+        }
+
+        updateStatusWithAnimation("Menghubungkan...", "#FF9800");
+        showLoading(true);
 
         binder.connectBtPort(PRINTER_MAC, new UiExecute() {
             @Override
             public void onsucess() {
                 ISCONNECT = true;
                 runOnUiThread(() -> {
-                    txtNomor.setText("Printer terhubung!");
-                    Toast.makeText(MainActivity.this, "✅ Connected", Toast.LENGTH_SHORT).show();
+                    showLoading(false);
+                    updateStatusWithAnimation("Printer terhubung ✓", "#4CAF50");
+                    btnPilihPrinter.setVisibility(View.GONE);
+                    showJenisAntrianDialog();
                 });
             }
 
@@ -196,40 +430,10 @@ public class MainActivity extends AppCompatActivity {
             public void onfailed() {
                 ISCONNECT = false;
                 runOnUiThread(() -> {
-                    txtNomor.setText("Gagal konek!");
-                    Toast.makeText(MainActivity.this, "❌ Gagal konek", Toast.LENGTH_SHORT).show();
-                });
-            }
-        });
-    }
-
-    // ================= CONNECT + PRINT ANTRIAN =================
-    private void connectPrinterAndPrintAntrian() {
-        if (binder == null) {
-            Toast.makeText(this, "Service belum siap!", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        Log.e(TAG, "Auto-connect untuk print antrian");
-
-        binder.connectBtPort(PRINTER_MAC, new UiExecute() {
-            @Override
-            public void onsucess() {
-                ISCONNECT = true;
-                runOnUiThread(() -> {
-                    txtStatus.setText("🟢 Printer terhubung!");
-                    btnPilihPrinter.setVisibility(Button.GONE);
-                    Toast.makeText(MainActivity.this, "✅ Connected", Toast.LENGTH_SHORT).show();
-                    showDokterPickerDialog();
-                });
-            }
-
-            @Override
-            public void onfailed() {
-                ISCONNECT = false;
-                runOnUiThread(() -> {
-                    txtStatus.setText("🔴 Gagal connect!");
-                    Toast.makeText(MainActivity.this, "❌ Gagal konek", Toast.LENGTH_SHORT).show();
+                    btnPilihPrinter.setVisibility(View.VISIBLE);
+                    showLoading(false);
+                    updateStatusWithAnimation("Gagal konek printer", "#F44336");
+                    toast("Koneksi printer gagal, coba lagi");
                 });
             }
         });
@@ -237,128 +441,212 @@ public class MainActivity extends AppCompatActivity {
 
     // ================= API =================
     private void getAntrianDanPrint() {
-        txtStatus.setText("⏳ Mengambil data antrian...");
+        showLoading(true);
+
         RequestQueue queue = Volley.newRequestQueue(this);
-
         JSONObject body = new JSONObject();
+
         try {
-            body.put("nama_dokter", NAMA_DOKTER);
-            Log.e(TAG, "Request antrian untuk dokter: " + NAMA_DOKTER);
-        } catch (Exception e) {}
+            body.put("jenis", JENIS_ANTRIAN);
+            if (JENIS_ANTRIAN.equals("DOKTER")) {
+                body.put("nama_dokter", NAMA_DOKTER);
+            }
+        } catch (Exception ignored) {}
 
-        JsonObjectRequest request = new JsonObjectRequest(Request.Method.POST, URL_API, body,
-                response -> {
+        JsonObjectRequest req = new JsonObjectRequest(Request.Method.POST, URL_API, body,
+                res -> {
+                    Log.d("API_RESPONSE", res.toString());
+
                     try {
-                        JSONObject data = response.getJSONObject("data");
-                        String nomor = data.getString("nomor_antrian");
+                        // cek success dulu
+                        boolean success = res.optBoolean("success", false);
 
-                        txtNomor.setText(nomor);
-                        txtStatus.setText("🖨️ Printing...");
-                        printAntrian(nomor);
+                        if (!success) {
+                            showLoading(false);
+                            String message = res.optString("message", "Server error");
+                            updateStatusWithAnimation("Gagal", "#F44336");
+                            toast(message);
+                            return;
+                        }
+
+                        // cek data
+                        JSONObject data = res.optJSONObject("data");
+
+                        if (data != null) {
+                            String nomor = data.optString("nomor_antrian", "---");
+
+                            txtNomor.setText(nomor);
+                            showSuccessAnimation();
+                            printAntrian(nomor);
+                        } else {
+                            showLoading(false);
+                            updateStatusWithAnimation("Data kosong", "#F44336");
+                            toast("Data tidak ditemukan");
+                        }
 
                     } catch (Exception e) {
-                        txtStatus.setText("❌ Error parse data");
-                        Log.e(TAG, "Error parse: " + e.getMessage());
+                        showLoading(false);
+                        updateStatusWithAnimation("Error parsing", "#F44336");
+                        toast("Gagal memproses data");
+                        Log.e("PARSE_ERROR", e.getMessage());
                     }
                 },
-                error -> {
-                    txtStatus.setText("❌ API Error");
-                    Log.e(TAG, "API Error: " + error.getMessage());
-                    Toast.makeText(this, "Gagal ambil data dari server", Toast.LENGTH_SHORT).show();
+                err -> {
+                    showLoading(false);
+
+                    if (err.networkResponse != null) {
+                        String responseBody = new String(err.networkResponse.data);
+                        Log.e("API_ERROR", responseBody);
+
+                        updateStatusWithAnimation("Server error", "#F44336");
+                        toast("Error: " + responseBody);
+                    } else {
+                        updateStatusWithAnimation("Gagal koneksi", "#F44336");
+                        toast("Tidak terhubung ke server");
+                    }
                 }
         );
 
-        queue.add(request);
+        queue.add(req);
     }
 
-    // ================= PRINT ANTRIAN (TSC MODE) =================
+    // ================= PRINT =================
     private void printAntrian(String nomor) {
         if (!ISCONNECT || binder == null) {
-            Toast.makeText(this, "Printer belum connect!", Toast.LENGTH_SHORT).show();
+            updateStatusWithAnimation("Printer tidak tersedia", "#F44336");
             return;
         }
-
-        Log.e(TAG, "Print antrian TSC untuk nomor: " + nomor);
 
         binder.writeDataByYouself(
                 new UiExecute() {
                     @Override
                     public void onsucess() {
-                        Log.e(TAG, "Print antrian BERHASIL dikirim");
                         runOnUiThread(() -> {
-                            Toast.makeText(MainActivity.this, "✅ Print antrian OK", Toast.LENGTH_LONG).show();
-                            txtStatus.setText("✅ Berhasil print!");
+                            showLoading(false);
+                            updateStatusWithAnimation("Cetak antrian sukses ✓", "#4CAF50");
+                            toast("Antrian berhasil dicetak");
                         });
                     }
 
                     @Override
                     public void onfailed() {
-                        Log.e(TAG, "Print antrian GAGAL");
                         runOnUiThread(() -> {
-                            Toast.makeText(MainActivity.this, "❌ Print antrian gagal", Toast.LENGTH_LONG).show();
-                            txtStatus.setText("❌ Gagal print!");
+                            showLoading(false);
+                            updateStatusWithAnimation("Cetak gagal", "#F44336");
+                            toast("Gagal mencetak antrian");
                         });
                     }
                 },
-                new ProcessData() {
-                    @Override
-                    public List<byte[]> processDataBeforeSend() {
-                        List<byte[]> list = new ArrayList<>();
+                () -> {
 
-                        list.add(new byte[]{0x1B, 0x40});
+                    List<byte[]> list = new ArrayList<>();
 
-                        list.add("SIZE 57 mm,120 mm\n".getBytes());
-                        list.add("GAP 3 mm,0 mm\n".getBytes());
-                        list.add("REFERENCE 0,0\n".getBytes());   // 🔥 WAJIB
-                        list.add("OFFSET 0 mm\n".getBytes());     // 🔥 WAJIB
-                        list.add("SPEED 4\n".getBytes());
-                        list.add("DENSITY 10\n".getBytes());
-                        list.add("DIRECTION 1\n".getBytes());
-                        list.add("CLS\n".getBytes());
+                    list.add(new byte[]{0x1B, 0x40});
 
-                        // HEADER
-                        list.add("TEXT 70,20,\"2\",0,1,1,\"APOTEK ANUGRAH FARMA\"\n".getBytes());
-                        list.add("TEXT 40,45,\"1\",0,1,1,\"====================================\"\n".getBytes());
+                    // ================= SETUP =================
+                    list.add("SIZE 57 mm,120 mm\n".getBytes());
+                    list.add("GAP 3 mm,0 mm\n".getBytes());
+                    list.add("REFERENCE 0,0\n".getBytes());
+                    list.add("OFFSET 0 mm\n".getBytes());
+                    list.add("SPEED 4\n".getBytes());
+                    list.add("DENSITY 10\n".getBytes());
+                    list.add("DIRECTION 1\n".getBytes());
+                    list.add("CLS\n".getBytes());
 
-                        // NOMOR
-                        list.add("TEXT 90,75,\"2\",0,1,1,\"NOMOR ANTRIAN\"\n".getBytes());
-                        list.add(("TEXT 75,110,\"4\",0,2,2,\"" + nomor + "\"\n").getBytes());
+                    // ================= MAPPING =================
+                    String prefix = "";
+                    String loket = "";
 
-
-
-                        // DOKTER
-                        list.add(("TEXT 40,190,\"2\",0,1,1,\"" + NAMA_DOKTER + "\"\n").getBytes());
-
-                        // TANGGAL
-                        String tanggalJam = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(new Date());
-                        list.add(("TEXT 40,220,\"2\",0,1,1,\"" + tanggalJam + "\"\n").getBytes());
-
-                        // LOKET
-                        list.add("TEXT 40,250,\"2\",0,1,1,\"Loket: 1\"\n".getBytes());
-
-                        // GARIS 3
-                        list.add("TEXT 40,280,\"1\",0,1,1,\"====================================\"\n".getBytes());
-
-                        // FOOTER (NAIKKAN, JANGAN TERLALU BAWAH!)
-                        list.add("TEXT 60,305,\"2\",0,1,1,\"Mohon Tunggu Antrian\"\n".getBytes());
-                        list.add("TEXT 100,330,\"2\",0,1,1,\"Terima Kasih\"\n".getBytes());
-
-                        list.add("PRINT 1,1\n".getBytes());
-
-                        return list;
+                    if (JENIS_ANTRIAN.equals("REGISTRASI")) {
+                        prefix = "R";
+                        loket = "1";
+                    } else if (JENIS_ANTRIAN.equals("DOKTER")) {
+                        prefix = "A";
+                        loket = "3";
+                    } else if (JENIS_ANTRIAN.equals("APOTEK")) {
+                        prefix = "N";
+                        loket = "2";
                     }
+
+                    String nomorFinal = nomor;
+
+                    // ================= HEADER =================
+                    list.add("TEXT 40,15,\"2\",0,1,1,\"APOTEK ANUGRAH FARMA\"\n".getBytes());
+                    list.add("LINE 20,45,360,45,2\n".getBytes());
+
+                    // ================= JUDUL =================
+                    list.add("TEXT 90,60,\"2\",0,1,1,\"NOMOR ANTRIAN\"\n".getBytes());
+
+                    // ================= NOMOR =================
+                    list.add(("TEXT 70,100,\"4\",0,2,2,\"" + nomorFinal + "\"\n").getBytes());
+
+                    // ================= GARIS =================
+                    list.add("LINE 20,170,360,170,2\n".getBytes());
+
+                    // ================= INFO =================
+                    String tanggalJam = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(new Date());
+
+                    if (JENIS_ANTRIAN.equals("DOKTER") && !NAMA_DOKTER.isEmpty()) {
+                        list.add(("TEXT 40,185,\"2\",0,1,1,\"Dokter: " + NAMA_DOKTER + "\"\n").getBytes());
+                    } else {
+                        list.add(("TEXT 40,185,\"2\",0,1,1,\"Layanan: " + JENIS_ANTRIAN + "\"\n").getBytes());
+                    }
+
+                    list.add(("TEXT 40,210,\"2\",0,1,1,\"" + tanggalJam + "\"\n").getBytes());
+
+                    // ================= LOKET =================
+                    list.add(("TEXT 40,235,\"2\",0,1,1,\"Loket: " + loket + "\"\n").getBytes());
+
+                    // ================= GARIS =================
+                    list.add("LINE 20,265,360,265,2\n".getBytes());
+
+                    // ================= FOOTER =================
+                    list.add("TEXT 50,285,\"2\",0,1,1,\"Mohon Tunggu Antrian\"\n".getBytes());
+
+                    // ================= PRINT =================
+                    list.add("PRINT 1,1\n".getBytes());
+
+                    return list;
                 }
         );
+    }
+    // ================= RESULT =================
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQ_BT_ENABLE) {
+            if (resultCode == RESULT_OK) {
+                showBluetoothList();
+            } else {
+                toast("Bluetooth harus diaktifkan");
+                updateStatusWithAnimation("Bluetooth tidak aktif", "#F44336");
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        super.onRequestPermissionsResult(code, p, r);
+        if (code == REQ_PERMISSION) {
+            if (r.length > 0 && r[0] == getPackageManager().PERMISSION_GRANTED) {
+                toast("Izin diberikan");
+            } else {
+                toast("Izin diperlukan untuk bluetooth");
+            }
+        }
+    }
+
+    // ================= UTIL =================
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         if (binder != null) {
-            binder.disconnectCurrentPort(new UiExecute() {
-                @Override public void onsucess() {}
-                @Override public void onfailed() {}
-            });
+            binder.disconnectCurrentPort(null);
         }
         unbindService(conn);
     }
