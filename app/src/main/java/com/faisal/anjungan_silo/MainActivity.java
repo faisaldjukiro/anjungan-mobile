@@ -57,7 +57,7 @@ public class MainActivity extends AppCompatActivity {
     View iconBg, indicatorPrinter;
 
     private static final String TAG = "DEBUG_APP";
-    private static final String URL_API = "http://192.168.1.4:8000/api/cetak-antrian";
+    private static final String URL_API = "http://192.168.100.51:8000/api/cetak-antrian";
 
     private static final int REQ_BT_ENABLE = 100;
     private static final int REQ_PERMISSION = 200;
@@ -561,11 +561,14 @@ public class MainActivity extends AppCompatActivity {
                         prefix = "R";
                         loket = "1";
                     } else if (JENIS_ANTRIAN.equals("DOKTER")) {
-                        prefix = "A";
-                        loket = "3";
-                    } else if (JENIS_ANTRIAN.equals("APOTEK")) {
-                        prefix = "N";
-                        loket = "2";
+
+                        if (NAMA_DOKTER.contains("Dr. Nelyan Mokoginta")) {
+                            prefix = "N";
+                            loket = "2";
+                        } else if (NAMA_DOKTER.contains("Dr. Akbar Patuti")) {
+                            prefix = "A";
+                            loket = "3";
+                        }
                     }
 
                     String nomorFinal = nomor;
